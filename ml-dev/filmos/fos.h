@@ -148,6 +148,8 @@ enum
                            got it: not shown */
     FS_MZ_POS,          /* where Magic Zoom's box stands: 0 on Canon's focus frame, going where it goes, 1 top
                            left, 2 top right, 3 bottom right, 4 bottom left; -1 as above */
+    FS_MZ_SIZE,         /* the box: 0 small, 1 medium, 2 large; -1 as above */
+    FS_MZ_MAG,          /* how far it magnifies: 0 low (1:1), 1 medium (2:1), 2 high (3:1); -1 as above */
     FS_COUNT
 };
 #define FOS_SCR_STEPS 6

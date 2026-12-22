@@ -374,6 +374,8 @@ static const char *const iso_choices[] = { N_("Free"), N_("Locked") };
 /* not marked for translation yet: English in every language */
 static const char *const mz_choices[] = { "Off", "Magnify button", "Always" };
 static const char *const mzpos_choices[] = { "Focus spot", "Top left", "Top right", "Bottom right", "Bottom left" };
+static const char *const mzsize_choices[] = { "Small", "Medium", "Large" };
+static const char *const mzmag_choices[] = { "Low", "Medium", "High" };
 /* i18n: mdb */
 static const char *const flip_choices[] = { N_("Auto"), N_("Normal"), N_("Upside down"), N_("Mirrored") };
 /* i18n: mdb */
@@ -386,6 +388,8 @@ static const struct item settings_items[] =
     { N_("Exposure simulation"), IT_TOGGLE, FS_EXPSIM, 0, 0, N_("On: LiveView shows the exposure you'll get. Off: bright, to focus a manual lens.") },
     { "Magic Zoom", IT_CHOICE, FS_MAGIC_ZOOM, mz_choices, 3, "A magnified box to focus by. The button: box, then Canon's x5 and x10." },
     { "Box position", IT_CHOICE, FS_MZ_POS, mzpos_choices, 5, "Where Magic Zoom's box stands. Focus spot: it moves with the focus frame." },
+    { "Box size", IT_CHOICE, FS_MZ_SIZE, mzsize_choices, 3, "How much of the screen Magic Zoom's box takes." },
+    { "Magnification", IT_CHOICE, FS_MZ_MAG, mzmag_choices, 3, "How far the box magnifies. High is closer, but softer. Low takes in more." },
     { N_("Print size"), IT_CHOICE, FS_SIZE, size_choices, FOS_SIZES, N_("How big the darkroom develops. Bigger prints zoom in further and take longer.") },
     { N_("Date stamp"), IT_TOGGLE, FS_STAMP, 0, 0, N_("The day it was shot in the corner of each print, like a compact's data back.") },
     { N_("Film mode"), IT_CHOICE, FS_MODE, mode_choices, 2, N_("Basic: a finished roll goes straight to the darkroom. Realistic: rewind it first.") },
@@ -439,7 +443,7 @@ static const struct item screen_items[] =
 };
 
 #define NITEMS(a) ((int) (sizeof(a) / sizeof((a)[0])))
-#define P_KNOBS   16            /* one per row: more rows than any page has */
+#define P_KNOBS   20            /* one per row: more rows than any page has */
 
 static struct { const char *title; const char *sub; const struct item *items; int n; int parent; } pages[PAGE_COUNT] =   /* i18n: lg sm */
 {
@@ -750,11 +754,16 @@ static void preview_finder()
     /* Magic Zoom: its box where it is set to stand, the sun in it */
     if (fos_port_get(FS_MAGIC_ZOOM) > 0)
     {
-        int pos = fos_port_get(FS_MZ_POS), bw = 72, bh = 56;
+        static const int box_w[] = { 44, 70, 104 }, box_h[] = { 36, 56, 72 };
+        int pos = fos_port_get(FS_MZ_POS), size = fos_clamp(fos_port_get(FS_MZ_SIZE), 0, 2);
+        int bw = box_w[size], bh = box_h[size], r = 12 + 5 * fos_clamp(fos_port_get(FS_MZ_MAG), 0, 2);
+        struct fos_canvas all = *cv;
         int bx = pos == 0 ? sx + 74 - bw / 2 : pos == 2 || pos == 3 ? sx + sw - bw - 26 : sx + 12;
         int by = pos == 0 ? horizon - 26 - bh / 2 : pos >= 3 ? sy + sh - bh - 20 : sy + 8;
         fos_fill(cv, bx, by, bw, bh, FC(RAMP_AMBER, 170));
-        fos_disc(cv, (bx + bw / 2) * 256, (by + bh / 2) * 256, 22 * 256, FC(RAMP_GRAY, 246), OPAQUE);
+        fos_clip(cv, bx, by, bx + bw, by + bh);
+        fos_disc(cv, (bx + bw / 2) * 256, (by + bh / 2) * 256, r * 256, FC(RAMP_GRAY, 246), OPAQUE);
+        *cv = all;
         fos_rrect_line(cv, bx, by, bw, bh, 1, 1, FC(RAMP_GRAY, 250), OPAQUE);
     }
 
@@ -1230,7 +1239,7 @@ void page_draw()
         else if (st == FS_MODE) preview_mode();
         else if (st == FS_ISO_LOCK) preview_iso();
         else if (it->setting == -3 && it->kind == IT_INFO) preview_support();
-        else if (st == VS_FINDER || st == FS_EXPSIM || st == FS_MAGIC_ZOOM || st == FS_MZ_POS || st == FS_LEDS || st == FS_FOCUS || st == FS_WIND || st == FS_HUD_BATT || st == FS_CANON_OFF)
+        else if (st == VS_FINDER || st == FS_EXPSIM || st == FS_MAGIC_ZOOM || st == FS_MZ_POS || st == FS_MZ_SIZE || st == FS_MZ_MAG || st == FS_LEDS || st == FS_FOCUS || st == FS_WIND || st == FS_HUD_BATT || st == FS_CANON_OFF)
             preview_finder();
         else preview_about();
         *cv = save;

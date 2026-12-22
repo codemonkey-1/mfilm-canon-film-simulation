@@ -92,8 +92,8 @@ def upgrade(rel, older, new):
 # cameras in MAGIC_ZOOM below. ML's other overlays stay off: get_global_draw() still answers 0. It can
 # share the screen with the HUD because its box is copied into LiveView's own picture, not drawn on the
 # bitmap layer the HUD is on. The film OS's setting is used as it stands and never written over ML's own
-# zoom.overlay settings (magic.cfg), whose size and magnification the box keeps; where it stands is the
-# film OS's too (Settings > Box position, FS_MZ_POS).
+# zoom.overlay settings (magic.cfg). Where its box stands, its size and how far it magnifies are the film
+# OS's settings too (Box position, Box size, Magnification: FS_MZ_POS, FS_MZ_SIZE, FS_MZ_MAG).
 edit("src/zebra.c",
      "int get_zoom_overlay_trigger_mode() \n{ \n#ifdef FEATURE_MAGIC_ZOOM\n",
      "#ifdef FEATURE_FILMOS_MAGIC_ZOOM\n"
@@ -140,10 +140,17 @@ edit("src/zebra.c",
      "    return 0;\n"
      "}\n"
      "\n"
-     "/* full screen is another mechanism (digic_zoom_overlay_step): the film OS has the box only */\n"
+     "/* the box's size, numbered as zoom.overlay.size: 0 small, 1 medium, 2 large. Full screen (3) is\n"
+     " * another mechanism (digic_zoom_overlay_step): the film OS has the box only */\n"
      "static int mz_box_size()\n"
      "{\n"
-     "    return zoom_overlay_size == 3 && film_mz() >= 0 ? 2 : (int) zoom_overlay_size;\n"
+     "    return film_mz() >= 0 ? COERCE((filmroll_magic_zoom() >> 8) & 0xF, 0, 2) : (int) zoom_overlay_size;\n"
+     "}\n"
+     "\n"
+     "/* how far it magnifies, as zoom.overlay.x: 0 is 1:1 of the picture LiveView is scaled from, 2 is 3:1 */\n"
+     "static int mz_box_mag()\n"
+     "{\n"
+     "    return film_mz() >= 0 ? COERCE((filmroll_magic_zoom() >> 12) & 0xF, 0, 2) : (int) zoom_overlay_x;\n"
      "}\n"
      "\n"
      "/* where the box stands, numbered as zoom.overlay.pos: 0 on the focus frame, going where it goes,\n"
@@ -154,6 +161,7 @@ edit("src/zebra.c",
      "}\n"
      "#else\n"
      "#define mz_box_size() zoom_overlay_size\n"
+     "#define mz_box_mag() zoom_overlay_x\n"
      "#define mz_box_pos() zoom_overlay_pos\n"
      "#endif\n"
      "\n"
@@ -202,6 +210,19 @@ edit("src/zebra.c",
      "    switch(zoom_overlay_size)\n",
      "    switch(mz_box_size())\n",
      "switch(mz_box_size())")
+edit("src/zebra.c",
+     "    int X = zoom_overlay_x + 1;\n",
+     "    int X = mz_box_mag() + 1;\n",
+     "int X = mz_box_mag() + 1;")
+# a large box at 1:1 takes in more than there is beside a focus frame near the picture's edge: kept inside it
+edit("src/zebra.c",
+     "    uint16_t* s = hdr + (aff_y0_hd - (H/2/X)) * hd->width + (aff_x0_hd - (W/2/X));\n",
+     "    #ifdef FEATURE_FILMOS_MAGIC_ZOOM\n"
+     "    aff_x0_hd = COERCE(aff_x0_hd, W/2/X, hd->width - W/2/X - 2);\n"
+     "    aff_y0_hd = COERCE(aff_y0_hd, H/2/X, hd->height - H/2/X - 2);\n"
+     "    #endif\n"
+     "    uint16_t* s = hdr + (aff_y0_hd - (H/2/X)) * hd->width + (aff_x0_hd - (W/2/X));\n",
+     "aff_y0_hd = COERCE(aff_y0_hd, H/2/X")
 edit("src/zebra.c",
      "    switch(zoom_overlay_pos)\n",
      "    const int box_pos = mz_box_pos();   /* once: the setting may change while this draws */\n"

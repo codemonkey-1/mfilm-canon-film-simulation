@@ -100,6 +100,8 @@ static CONFIG_INT("filmroll.scr_flip",  scr_flip,         0);   /* 0 Canon's hin
 static CONFIG_INT("filmroll.expsim",    expsim_set,      -1);   /* LiveView's exposure simulation: 1 on, 0 off, -1 as Canon has it */
 static CONFIG_INT("filmroll.magiczoom", magic_zoom,       0);   /* ML's Magic Zoom: 0 off, 1 on the magnify button, 2 always (FS_MAGIC_ZOOM) */
 static CONFIG_INT("filmroll.mz_pos",    mz_pos,           1);   /* its box: 0 on the focus frame, 1 top left, then clockwise (FS_MZ_POS) */
+static CONFIG_INT("filmroll.mz_size",   mz_size,          1);   /* 0 small, 1 medium, 2 large (FS_MZ_SIZE) */
+static CONFIG_INT("filmroll.mz_mag",    mz_mag,           1);   /* 0 1:1, 1 2:1, 2 3:1 (FS_MZ_MAG) */
 static CONFIG_INT("filmroll.hud_style", hud_style,        0);   /* FOS_HUD_*: classic, minimal, rangefinder, clean */
 static CONFIG_INT("filmroll.hud_batt",  hud_batt,         1);   /* the battery on the HUD */
 static CONFIG_INT("filmroll.size",      print_size,       1);   /* FOS_SIZE_*: the darkroom's prints (S, M, L) */
@@ -1691,6 +1693,8 @@ static int *setting_var(int s)
         case FS_EXPSIM:     return &expsim_set;
         case FS_MAGIC_ZOOM: return &magic_zoom;
         case FS_MZ_POS:     return &mz_pos;
+        case FS_MZ_SIZE:    return &mz_size;
+        case FS_MZ_MAG:     return &mz_mag;
         case FS_HUD_STYLE:  return &hud_style;
         case FS_HUD_BATT:   return &hud_batt;
         case FS_SIZE:       return &print_size;
@@ -1740,8 +1744,10 @@ int fos_port_get(int s)
 #ifdef FEATURE_FILMOS_MAGIC_ZOOM
     if (s == FS_MAGIC_ZOOM) return COERCE(magic_zoom, 0, 2);
     if (s == FS_MZ_POS) return COERCE(mz_pos, 0, 4);
+    if (s == FS_MZ_SIZE) return COERCE(mz_size, 0, 2);
+    if (s == FS_MZ_MAG) return COERCE(mz_mag, 0, 2);
 #else
-    if (s == FS_MAGIC_ZOOM || s == FS_MZ_POS) return -1;                  /* apply_fork.py MAGIC_ZOOM */
+    if (s == FS_MAGIC_ZOOM || s == FS_MZ_POS || s == FS_MZ_SIZE || s == FS_MZ_MAG) return -1;                  /* apply_fork.py MAGIC_ZOOM */
 #endif
     if (s == FS_FLASH) return flash_get();
     if (s == FS_CAM_LANG) return cam_lang();
@@ -1958,7 +1964,7 @@ int filmroll_overlays_active()
 int filmroll_magic_zoom()
 {
     int mode = ui_running || film_movie_mode() ? 0 : COERCE(magic_zoom, 0, 2);
-    return mode | COERCE(mz_pos, 0, 4) << 4;
+    return mode | COERCE(mz_pos, 0, 4) << 4 | COERCE(mz_size, 0, 2) << 8 | COERCE(mz_mag, 0, 2) << 12;
 }
 
 /* the HUD draws with Canon's palette */
