@@ -88,6 +88,149 @@ def upgrade(rel, older, new):
         print(f"  {rel}: updated")
 
 
+# Magic Zoom, the one ML overlay the film OS can ask for (Settings > Magic Zoom, FS_MAGIC_ZOOM), on the
+# cameras in MAGIC_ZOOM below. ML's other overlays stay off: get_global_draw() still answers 0. It can
+# share the screen with the HUD because its box is copied into LiveView's own picture, not drawn on the
+# bitmap layer the HUD is on. The film OS's setting is used as it stands and never written over ML's own
+# zoom.overlay settings (magic.cfg), whose size and magnification the box keeps; where it stands is the
+# film OS's too (Settings > Box position, FS_MZ_POS).
+edit("src/zebra.c",
+     "int get_zoom_overlay_trigger_mode() \n{ \n#ifdef FEATURE_MAGIC_ZOOM\n",
+     "#ifdef FEATURE_FILMOS_MAGIC_ZOOM\n"
+     "static int is_zoom_mode_so_no_zebras();\n"
+     "static int zoom_overlay_triggered_by_zoom_btn;\n"
+     "\n"
+     "/* film-mode fork: what the film OS asks of Magic Zoom: 0 off, MZ_TAKEOVER_ZOOM_IN_BTN or\n"
+     " * MZ_ALWAYS_ON; -1 without the film OS (its module isn't loaded): ML's own settings count */\n"
+     "static int film_mz()\n"
+     "{\n"
+     "    if (!filmroll_overlays_active()) return -1;\n"
+     "    int m = filmroll_magic_zoom() & 0xF;\n"
+     "    return m == 1 ? MZ_TAKEOVER_ZOOM_IN_BTN : m == 2 ? MZ_ALWAYS_ON : 0;\n"
+     "}\n"
+     "\n"
+     "/* get_global_draw()'s checks that matter to Magic Zoom: LiveView is up, and no picture is being taken */\n"
+     "static int film_mz_ready()\n"
+     "{\n"
+     "    extern int ml_started;\n"
+     "    return ml_started && lv && !LV_PAUSED && DISPLAY_IS_ON && bmp_is_on() &&\n"
+     "        !RECORDING_H264_STARTING && job_state_ready_to_take_pic();\n"
+     "}\n"
+     "\n"
+     "static int film_mz_should_draw()\n"
+     "{\n"
+     "    int m = film_mz();\n"
+     "    if (m <= 0 || !film_mz_ready()) return 0;\n"
+     "    if (!liveview_display_idle() || is_zoom_mode_so_no_zebras()) return 0;\n"
+     "    if (EXT_MONITOR_RCA || hdmi_code >= 5) return 0;\n"
+     "    return m == MZ_ALWAYS_ON || zoom_overlay_triggered_by_zoom_btn;\n"
+     "}\n"
+     "\n"
+     "/* The magnify button: Magic Zoom comes before Canon's own steps, x1 > the box > x5 > x10 > x1.\n"
+     " * So the press that takes the box away goes on to Canon. 0: handled */\n"
+     "static int film_mz_key(struct event * event)\n"
+     "{\n"
+     "    if (event->param != BGMT_PRESS_ZOOM_IN) return 1;\n"
+     "    int was_on = zoom_overlay_triggered_by_zoom_btn;\n"
+     "    if (film_mz() != MZ_TAKEOVER_ZOOM_IN_BTN || !film_mz_ready() || !liveview_display_idle() || lv_dispsize != 1)\n"
+     "        return 1;\n"
+     "    zoom_overlay_triggered_by_zoom_btn = 0;\n"
+     "    if (was_on || get_halfshutter_pressed()) return 1;\n"
+     "    zoom_overlay_triggered_by_zoom_btn = 1;\n"
+     "    return 0;\n"
+     "}\n"
+     "\n"
+     "/* full screen is another mechanism (digic_zoom_overlay_step): the film OS has the box only */\n"
+     "static int mz_box_size()\n"
+     "{\n"
+     "    return zoom_overlay_size == 3 && film_mz() >= 0 ? 2 : (int) zoom_overlay_size;\n"
+     "}\n"
+     "\n"
+     "/* where the box stands, numbered as zoom.overlay.pos: 0 on the focus frame, going where it goes,\n"
+     " * 1 top left, then clockwise. The film OS's setting comes in the next four bits */\n"
+     "static int mz_box_pos()\n"
+     "{\n"
+     "    return film_mz() >= 0 ? COERCE((filmroll_magic_zoom() >> 4) & 0xF, 0, 4) : (int) zoom_overlay_pos;\n"
+     "}\n"
+     "#else\n"
+     "#define mz_box_size() zoom_overlay_size\n"
+     "#define mz_box_pos() zoom_overlay_pos\n"
+     "#endif\n"
+     "\n"
+     "int get_zoom_overlay_trigger_mode() \n{ \n#ifdef FEATURE_MAGIC_ZOOM\n"
+     "    #ifdef FEATURE_FILMOS_MAGIC_ZOOM\n"
+     "    int film = film_mz();\n"
+     "    if (film >= 0) return film_mz_ready() ? film : 0;\n"
+     "    #endif\n",
+     "film-mode fork: what the film OS asks of Magic Zoom")
+edit("src/zebra.c",
+     "int should_draw_zoom_overlay()\n{\n#ifdef FEATURE_MAGIC_ZOOM\n    if (!lv) return 0;\n",
+     "int should_draw_zoom_overlay()\n{\n#ifdef FEATURE_MAGIC_ZOOM\n    if (!lv) return 0;\n"
+     "    #ifdef FEATURE_FILMOS_MAGIC_ZOOM\n"
+     "    if (film_mz() >= 0) return film_mz_should_draw();\n"
+     "    #endif\n",
+     "return film_mz_should_draw();")
+edit("src/zebra.c",
+     "int digic_zoom_overlay_enabled()\n{\n",
+     "int digic_zoom_overlay_enabled()\n{\n"
+     "    #ifdef FEATURE_FILMOS_MAGIC_ZOOM\n"
+     "    if (film_mz() >= 0) return 0;       /* mz_box_size() */\n"
+     "    #endif\n",
+     "return 0;       /* mz_box_size() */")
+edit("src/zebra.c",
+     "    if (gui_menu_shown()) return 1;\n    if (!lv) return 1;\n    if (!get_global_draw()) return 1;\n    #ifdef CONFIG_600D\n",
+     "    if (gui_menu_shown()) return 1;\n    if (!lv) return 1;\n"
+     "    #ifdef FEATURE_FILMOS_MAGIC_ZOOM\n"
+     "    if (film_mz() >= 0) return film_mz_key(event);\n"
+     "    #endif\n"
+     "    if (!get_global_draw()) return 1;\n    #ifdef CONFIG_600D\n",
+     "return film_mz_key(event);")
+edit("src/zebra.c",
+     "    if (zoom_overlay_size == 3) return; // fullscreen zoom done via digic\n",
+     "    if (mz_box_size() == 3) return; // fullscreen zoom done via digic\n",
+     "if (mz_box_size() == 3) return;")
+edit("src/zebra.c",
+     "    //~ if (vram_width > 720) return;\n    if (!lv) return;\n    if (!get_global_draw()) return;\n",
+     "    //~ if (vram_width > 720) return;\n    if (!lv) return;\n"
+     "    #ifdef FEATURE_FILMOS_MAGIC_ZOOM\n"
+     "    if (film_mz() >= 0 ? !film_mz_should_draw() : !get_global_draw()) return;\n"
+     "    #else\n"
+     "    if (!get_global_draw()) return;\n"
+     "    #endif\n",
+     "!film_mz_should_draw() : !get_global_draw()")
+edit("src/zebra.c",
+     "    switch(zoom_overlay_size)\n",
+     "    switch(mz_box_size())\n",
+     "switch(mz_box_size())")
+edit("src/zebra.c",
+     "    switch(zoom_overlay_pos)\n",
+     "    const int box_pos = mz_box_pos();   /* once: the setting may change while this draws */\n"
+     "    switch(box_pos)\n",
+     "switch(box_pos)")
+edit("src/zebra.c",
+     "    if (zoom_overlay_pos)\n    {\n        int w = W * lv->width / hd->width;\n",
+     "    if (box_pos)\n    {\n        int w = W * lv->width / hd->width;\n",
+     "    if (box_pos)\n")
+# With the film OS up zebra_should_run() is always 0, so ML's drawing task waits here for good:
+# the box is drawn from the wait, a frame at a time while it is on
+edit("src/zebra.c",
+     "                while (!zebra_should_run()) \n                {\n                    msleep(100);\n",
+     "                while (!zebra_should_run()) \n                {\n"
+     "                    #ifdef FEATURE_FILMOS_MAGIC_ZOOM\n"
+     "                    static int film_mz_on = 0;\n"
+     "                    if (film_mz_should_draw())\n"
+     "                    {\n"
+     "                        if (!film_mz_on) vram_params_set_dirty();\n"
+     "                        film_mz_on = 1;\n"
+     "                        _lv_vsync(1);\n"
+     "                        draw_zoom_overlay(0);\n"
+     "                        continue;\n"
+     "                    }\n"
+     "                    film_mz_on = 0;\n"
+     "                    #endif\n"
+     "                    msleep(100);\n",
+     "static int film_mz_on = 0;")
+
 # the Magic Lantern menu never opens: whatever asks for it (buttons,
 # modules, scripts) gets the film OS home instead; in a module build, only
 # while the module is loaded (if it isn't, ML's menu shows its Modules tab)
@@ -172,6 +315,10 @@ LEAN_FEATURES = ["ZEBRA", "ZEBRA_FAST", "FOCUS_PEAK", "GHOST_IMAGE", "SPOTMETER"
                  "GRADUAL_EXPOSURE", "TRAP_FOCUS", "FOLLOW_FOCUS", "RACK_FOCUS", "AUDIO_METERS", "HDR_BRACKETING",
                  "FOCUS_PEAK_DISP_FILTER"]   # (on the 650D and 700D: needs FOCUS_PEAK)
 
+# cameras whose film OS offers Magic Zoom (Settings > Magic Zoom). The code isn't the 6D's own, but
+# nobody has looked at how it goes with the HUD on another camera: add one here once tried.
+MAGIC_ZOOM = {"6D.116"}
+
 
 # Core: the features left out. What stays is what the film OS needs or ML doesn't build without:
 # EXPO_ISO*, WHITE_BALANCE, EXPO_SHUTTER/APERTURE, PICSTYLE (loading a roll sets them), EXPSIM,
@@ -254,6 +401,15 @@ def platform(name):
         p.write_text(text.replace(mark, ""))
         print(f"  platform/{name}/features.h: lens retract probe taken out")
     p = root / f"platform/{name}/features.h"
+    text = p.read_text()
+    mark = "\n/* film-mode fork: Magic Zoom from the film OS's settings */\n#define FEATURE_FILMOS_MAGIC_ZOOM\n"
+    if name in MAGIC_ZOOM and not CORE and mark not in text:
+        p.write_text(text.rstrip("\n") + "\n" + mark)
+        print(f"  platform/{name}/features.h: Magic Zoom")
+    elif (name not in MAGIC_ZOOM or CORE) and mark in text:
+        p.write_text(text.replace(mark, ""))
+        print(f"  platform/{name}/features.h: Magic Zoom taken out")
+    p = root / f"platform/{name}/features.h"
     core_block = r"\n+/\* film-mode fork: core, only what M-Film uses \*/\n(?:#(?:undef|define) FEATURE_\w+\n)+\n*"
     if not CORE and re.search(core_block, p.read_text()):
         p.write_text(re.sub(core_block, "\n", p.read_text()))
@@ -321,6 +477,7 @@ def unplatform(name):
     text = p.read_text()
     text = re.sub(r"\n+/\* film-mode fork: lean, to fit at boot \*/\n(?:#undef FEATURE_\w+\n)+\n*", "\n", text)
     text = re.sub(r"\n+/\* film-mode fork: core, only what M-Film uses \*/\n(?:#(?:undef|define) FEATURE_\w+\n)+\n*", "\n", text)
+    text = re.sub(r"\n+/\* film-mode fork: Magic Zoom from the film OS's settings \*/\n#define FEATURE_FILMOS_MAGIC_ZOOM\n+", "\n", text)
     text = re.sub(r"\n+/\* film-mode fork: the film OS is a module \(build_fork\.sh --module\) \*/\n#define FEATURE_FILMOS_MODULE\n+", "\n", text)
     text = re.sub(r"\n+/\* film camera mode \(src/filmroll\.c\) \*/\n#define FEATURE_FILMROLL\n+", "\n", text)
     if text != p.read_text():

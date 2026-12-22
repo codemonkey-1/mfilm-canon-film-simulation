@@ -177,7 +177,7 @@ if [ -n "$MODULE" ]; then
     # autoexec.bin already has (libgcc's helpers, pulled in with __powisf2).
     arm-none-eabi-objcopy --wildcard --keep-global-symbol='__module_*' \
         --keep-global-symbol=filmos_key_used --keep-global-symbol=filmos_menu_open \
-        --keep-global-symbol=filmos_overlays "$MOD/build/filmos.mo"
+        --keep-global-symbol=filmos_overlays --keep-global-symbol=filmos_magic_zoom "$MOD/build/filmos.mo"
     # libgcc's and libm's unwind tables: Magic Lantern's TCC crashes loading them, and the camera
     # hangs in its module loader with no film OS and no Modules tab (#46, #48). Nothing unwinds here.
     arm-none-eabi-objcopy --remove-section='.ARM.exidx*' --remove-section='.rel.ARM.exidx*' \

@@ -143,6 +143,11 @@ enum
     FS_CAF,             /* read only: 1 while Canon's Continuous AF can move the lens (LiveView, the lens on AF,
                            Continuous AF on in Canon's menu); with no picture to focus on, as while a roll
                            develops, the lens hunts (#295) */
+    FS_MAGIC_ZOOM,      /* Magic Lantern's Magic Zoom, a magnified box in LiveView to focus by: 0 off, 1 on the
+                           magnify button (before Canon's x5 and x10), 2 always; -1 where the port hasn't
+                           got it: not shown */
+    FS_MZ_POS,          /* where Magic Zoom's box stands: 0 on Canon's focus frame, going where it goes, 1 top
+                           left, 2 top right, 3 bottom right, 4 bottom left; -1 as above */
     FS_COUNT
 };
 #define FOS_SCR_STEPS 6

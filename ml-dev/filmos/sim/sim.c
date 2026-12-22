@@ -46,7 +46,7 @@ static int settings[FS_COUNT] = {
     [FS_STARTUP] = 2, [FS_PLAYLOCK] = 1, [FS_BOOTANIM] = 1, [FS_DEBUG] = 0, [FS_MODE] = 0,
     [FS_FILM] = 0, [FS_EXP] = 0, [FS_SCR_FLIP] = 0, [FS_EXPSIM] = 1,
     [FS_HUD_STYLE] = 0, [FS_HUD_BATT] = 1, [FS_SIZE] = FOS_SIZE_M, [FS_STAMP] = 0, [FS_RECENT] = 0,
-    [FS_FADE] = 1, [FS_CANON_OFF] = -1,
+    [FS_FADE] = 1, [FS_CANON_OFF] = -1, [FS_MAGIC_ZOOM] = 0, [FS_MZ_POS] = 1,
 };
 static struct fos_roll roll = { 1, 12, 1, 36, 14, 0, "2026-10-21 18:02", 3,
     { { 14, "21:47", "2" }, { 13, "21:40", "2" }, { 12, "21:33", "2.8" } } };
@@ -255,6 +255,8 @@ int  fos_port_get(int s)
     if (s == FS_FLASH && !getenv("FOS_FLASH")) return -1;
     /* exposure simulation: FOS_NOEXPSIM=1 is a camera Magic Lantern can't set it on (600D, 1100D, 1300D) */
     if (s == FS_EXPSIM && getenv("FOS_NOEXPSIM")) return -1;
+    /* Magic Zoom: not shown, as on a camera the fork hasn't got it on, unless FOS_MAGIC_ZOOM=1 */
+    if ((s == FS_MAGIC_ZOOM || s == FS_MZ_POS) && !getenv("FOS_MAGIC_ZOOM")) return -1;
     /* Canon's Continuous AF moving the lens: FOS_CAF=1, as a camera in LiveView with it on (#295) */
     if (s == FS_CAF) return getenv("FOS_CAF") ? atoi(getenv("FOS_CAF")) : 0;
     /* the camera's own language: FOS_CAM_LANG=th, as a camera whose menu is in Thai; not known without */

@@ -60,10 +60,11 @@
 extern int is_continuous_af();  /* focus.c: LiveView, the lens on AF and Continuous AF on (#295) */
 #ifdef MODULE
 /* built as ML/modules/filmos.mo (build_fork.sh --module): the core keeps
- * these three names for its shim (filmhook.c), the module's own go by others */
+ * these four names for its shim (filmhook.c), the module's own go by others */
 #define handle_filmroll_keys     fr_handle_keys
 #define filmroll_menu_requested  fr_menu_requested
 #define filmroll_overlays_active fr_overlays_active
+#define filmroll_magic_zoom      fr_magic_zoom
 #endif
 #include "filmroll.h"
 #include "fos.h"
@@ -97,6 +98,8 @@ static CONFIG_INT("filmroll.scr_warm",  scr_warm,         0);
 static CONFIG_INT("filmroll.scr_bright", scr_bright,      0);
 static CONFIG_INT("filmroll.scr_flip",  scr_flip,         0);   /* 0 Canon's hinge, 1 normal, 2 upside down, 3 mirrored */
 static CONFIG_INT("filmroll.expsim",    expsim_set,      -1);   /* LiveView's exposure simulation: 1 on, 0 off, -1 as Canon has it */
+static CONFIG_INT("filmroll.magiczoom", magic_zoom,       0);   /* ML's Magic Zoom: 0 off, 1 on the magnify button, 2 always (FS_MAGIC_ZOOM) */
+static CONFIG_INT("filmroll.mz_pos",    mz_pos,           1);   /* its box: 0 on the focus frame, 1 top left, then clockwise (FS_MZ_POS) */
 static CONFIG_INT("filmroll.hud_style", hud_style,        0);   /* FOS_HUD_*: classic, minimal, rangefinder, clean */
 static CONFIG_INT("filmroll.hud_batt",  hud_batt,         1);   /* the battery on the HUD */
 static CONFIG_INT("filmroll.size",      print_size,       1);   /* FOS_SIZE_*: the darkroom's prints (S, M, L) */
@@ -1686,6 +1689,8 @@ static int *setting_var(int s)
         case FS_SCR_BRIGHT: return &scr_bright;
         case FS_SCR_FLIP:   return &scr_flip;
         case FS_EXPSIM:     return &expsim_set;
+        case FS_MAGIC_ZOOM: return &magic_zoom;
+        case FS_MZ_POS:     return &mz_pos;
         case FS_HUD_STYLE:  return &hud_style;
         case FS_HUD_BATT:   return &hud_batt;
         case FS_SIZE:       return &print_size;
@@ -1732,6 +1737,12 @@ int fos_port_get(int s)
     if (s == FS_FSTOP) return current_fstop();
     if (s == FS_SCR_FLIP && !CAN_FLIP) return -1;
     if (s == FS_EXPSIM) return expsim_get();
+#ifdef FEATURE_FILMOS_MAGIC_ZOOM
+    if (s == FS_MAGIC_ZOOM) return COERCE(magic_zoom, 0, 2);
+    if (s == FS_MZ_POS) return COERCE(mz_pos, 0, 4);
+#else
+    if (s == FS_MAGIC_ZOOM || s == FS_MZ_POS) return -1;                  /* apply_fork.py MAGIC_ZOOM */
+#endif
     if (s == FS_FLASH) return flash_get();
     if (s == FS_CAM_LANG) return cam_lang();
     if (s == FS_CAF) return is_continuous_af() ? 1 : 0;
@@ -1939,6 +1950,15 @@ static int plate_visible()
 int filmroll_overlays_active()
 {
     return 1;
+}
+
+/* but for Magic Zoom, where the film OS offers it and it is turned on: a box of
+ * LiveView magnified, to focus a manual lens by. It is part of LiveView's picture,
+ * under the HUD, so it needs nothing from hud_step. Not under our own pages. */
+int filmroll_magic_zoom()
+{
+    int mode = ui_running || film_movie_mode() ? 0 : COERCE(magic_zoom, 0, 2);
+    return mode | COERCE(mz_pos, 0, 4) << 4;
 }
 
 /* the HUD draws with Canon's palette */

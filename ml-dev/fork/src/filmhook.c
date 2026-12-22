@@ -3,7 +3,7 @@
  * loaded after boot into Canon's memory, so it doesn't count against what the
  * camera can spare at power on (MEMORY.md).
  *
- * These are the three calls ML's core makes into the film OS. Each goes to
+ * These are the four calls ML's core makes into the film OS. Each goes to
  * the module once it is loaded; without it (missing, failed to load, or ML
  * skipped loading modules after a crash) they answer as if there were no
  * film OS, so the camera still has Magic Lantern's own menu. */
@@ -19,6 +19,7 @@
 static int (*filmos_key_used)(struct event *event) = MODULE_FUNCTION(filmos_key_used);
 static int (*filmos_menu_open)(void)               = MODULE_FUNCTION(filmos_menu_open);
 static int (*filmos_overlays)(void)                = MODULE_FUNCTION(filmos_overlays);
+static int (*filmos_magic_zoom)(void)              = MODULE_FUNCTION(filmos_magic_zoom);
 
 int handle_filmroll_keys(struct event *event)
 {
@@ -33,6 +34,11 @@ int filmroll_menu_requested()
 int filmroll_overlays_active()
 {
     return filmos_overlays();
+}
+
+int filmroll_magic_zoom()
+{
+    return filmos_magic_zoom();
 }
 
 /* Without the module the camera would just show Magic Lantern's own menu,

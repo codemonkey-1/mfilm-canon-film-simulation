@@ -26,6 +26,8 @@ MODULE_CONFIGS_START()
     MODULE_CONFIG(scr_bright)
     MODULE_CONFIG(scr_flip)
     MODULE_CONFIG(expsim_set)
+    MODULE_CONFIG(magic_zoom)
+    MODULE_CONFIG(mz_pos)
     MODULE_CONFIG(hud_style)
     MODULE_CONFIG(hud_batt)
     MODULE_CONFIG(print_size)
@@ -126,6 +128,11 @@ int filmos_menu_open()
 int filmos_overlays()
 {
     return filmroll_overlays_active();
+}
+
+int filmos_magic_zoom()
+{
+    return filmroll_magic_zoom();
 }
 
 MODULE_INFO_START()

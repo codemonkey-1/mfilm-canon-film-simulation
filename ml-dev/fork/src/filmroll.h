@@ -19,4 +19,9 @@ void filmroll_menu_requested();
  * viewfinder HUD (always, in this fork) */
 int filmroll_overlays_active();
 
+/* what the film OS asks of ML's Magic Zoom now (zebra.c, where FEATURE_FILMOS_MAGIC_ZOOM
+ * is on): 0 off, 1 on the magnify button, 2 always on; and from bit 4 where its
+ * box stands: 0 on the focus frame, 1 top left, 2 top right, 3 bottom right, 4 bottom left */
+int filmroll_magic_zoom();
+
 #endif
